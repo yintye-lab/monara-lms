@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  password      String
+  role          String    @default("STUDENT") // ADMIN, TEACHER, STUDENT
+  avatar        String?
+  bio           String?
+  phone         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Teacher relations
+  teacherCourses  Course[]       @relation("TeacherCourses")
+  liveClasses     LiveClass[]    @relation("TeacherLiveClasses")
+  assignments     Assignment[]   @relation("TeacherAssignments")
+
+  // Student relations
+  enrollments     Enrollment[]
+  submissions     Submission[]
+  attendances     Attendance[]
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  thumbnail   String?
+  category    String
+  level       String   @default("BEGINNER") // BEGINNER, INTERMEDIATE, ADVANCED
+  status      String   @default("DRAFT") // DRAFT, PUBLISHED, ARCHIVED
+  teacherId   String
+  maxStudents Int      @default(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id])
+  lessons     Lesson[]
+  enrollments Enrollment[]
+  liveClasses LiveClass[]
+  assignments Assignment[]
+
+  @@map("courses")
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  videoUrl    String?
+  duration    Int?     // in minutes
+  orderIndex  Int
+  courseId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("lessons")
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  studentId String
+  courseId   String
+  progress  Float    @default(0)
+  status    String   @default("ACTIVE") // ACTIVE, COMPLETED, DROPPED
+  grade     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student User   @relation(fields: [studentId], references: [id])
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@map("enrollments")
+}
+
+model LiveClass {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  courseId     String
+  teacherId   String
+  roomId      String   @unique @default(cuid())
+  scheduledAt DateTime
+  duration    Int      @default(60) // in minutes
+  status      String   @default("SCHEDULED") // SCHEDULED, LIVE, ENDED, CANCELLED
+  recordingUrl String?
+  maxParticipants Int  @default(100)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher     User         @relation("TeacherLiveClasses", fields: [teacherId], references: [id])
+  attendances Attendance[]
+  chatMessages ChatMessage[]
+
+  @@map("live_classes")
+}
+
+model Attendance {
+  id          String    @id @default(cuid())
+  studentId   String
+  liveClassId String
+  joinedAt    DateTime  @default(now())
+  leftAt      DateTime?
+
+  student   User      @relation(fields: [studentId], references: [id])
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, liveClassId])
+  @@map("attendances")
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  content     String
+  senderName  String
+  senderId    String
+  liveClassId String
+  createdAt   DateTime @default(now())
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  courseId     String
+  teacherId   String
+  dueDate     DateTime
+  totalMarks  Int      @default(100)
+  status      String   @default("ACTIVE") // ACTIVE, CLOSED, GRADED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher     User         @relation("TeacherAssignments", fields: [teacherId], references: [id])
+  submissions Submission[]
+
+  @@map("assignments")
+}
+
+model Submission {
+  id           String   @id @default(cuid())
+  studentId    String
+  assignmentId String
+  content      String
+  fileUrl      String?
+  marks        Int?
+  feedback     String?
+  status       String   @default("SUBMITTED") // SUBMITTED, GRADED, RETURNED
+  submittedAt  DateTime @default(now())
+  gradedAt     DateTime?
+
+  student    User       @relation(fields: [studentId], references: [id])
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, assignmentId])
+  @@map("submissions")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, WARNING, SUCCESS, LIVE_CLASS
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
